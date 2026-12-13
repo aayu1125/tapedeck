@@ -1,6 +1,6 @@
-# Postflight: design (Day 1)
+# Tapedeck: design (Day 1)
 
-> A flight recorder for AI agents. Every production failure becomes a regression test that can block a bad release.
+> Record AI agent runs on tape. Replay any failure as a test. Break your agent on purpose before users do.
 
 Status: draft v1 · Owner: Deepak Kumar Kalwar · Week 1 of the "Trustworthy AI Agents" series
 
@@ -9,37 +9,41 @@ Status: draft v1 · Owner: Deepak Kumar Kalwar · Week 1 of the "Trustworthy AI 
 Teams that run AI agents can already *see* what their agents do. The harder part is turning what they see into *tests*.
 Public survey data shows tracing is common while evaluation lags behind (see "References"). When an agent fails in production, the usual next step is a screenshot in a chat, and the same bug returns two releases later.
 
-## 2. What Postflight does (one paragraph)
+## 2. What Tapedeck does (one paragraph)
 
-Add a three-line SDK to an agent. Postflight records each run as a tree of steps (model calls, tool calls, retrievals), with tokens, cost, time and errors. It groups similar failures. With one click, a failed run becomes a **case**: the input plus the *recorded tool responses*. A command-line tool replays every case against the new version of the agent, with tools served from the recording, so the result is repeatable and costs nothing. If a case that used to pass now fails, the pull request is blocked.
+Add a three-line SDK to an agent. Tapedeck records each run as a tree of steps (model calls, tool calls, retrievals), with tokens, cost, time and errors. It groups similar failures. With one click, a failed run becomes a **case**: the input plus the *recorded tool responses*. A command-line tool replays every case against the new version of the agent, with tools served from the recording, so the result is repeatable and costs nothing. If a case that used to pass now fails, the pull request is blocked.
 
-## 3. Honest positioning
+## 3. Positioning and what makes Tapedeck different
 
-Tracing and eval platforms already exist (Langfuse, LangSmith, Braintrust, Phoenix and others). Postflight does **not** claim to be first. Its sharp wedge is:
+Tracing and eval tools already exist (Langfuse, LangSmith, Braintrust, Phoenix, and small "flight recorder" projects that replay runs). Tapedeck does **not** claim to be first. Like many good tools, it takes a known idea and adds things the others do not combine:
 
-| Wedge | Why it matters |
-|---|---|
-| **Deterministic replay** ("cassettes"): tool results come from the recording | Tests are free, fast and repeatable, with no flaky live calls |
-| **Zero-setup, local-first**: SQLite by default, one command to run, no account | Anyone can try it in two minutes, offline, with local models |
-| **Failure to test in one click**, then a **CI gate** | Closes the loop that surveys say teams struggle with |
-| **Small, readable codebase** with written decisions | A learning resource, not a black box |
+| Signature feature | What it does | Why it matters |
+|---|---|---|
+| **Chaos replay** | Replays each case many times while *breaking the tools on purpose*: timeout, empty result, malformed JSON, slow response, wrong type | Shows how the agent behaves when the real world misbehaves, before users find out |
+| **Reliability score and badge** | One 0-100 score per agent version (pass rate, chaos survival, flakiness, cost). CI publishes an SVG badge for the README | One number a team can track and a visible proof on GitHub |
+| **Cassette replay** | Tool results come from the recording, so tests are free, fast and repeatable | No flaky live calls, no API bills |
+| **Zero-setup, local-first** | SQLite by default, one command, no account, works with local models | Anyone can try it in two minutes |
+| **Failure to test in one click**, then a **CI gate** | Promote a failed run to a case; the pull request fails if it regresses | Closes the loop teams struggle with |
+| **Readable by design** | Small codebase, written decisions (ADRs), threat model | A learning resource, not a black box |
+
+A "Related work" section in the README will name the other tools openly. That is what a professional project does.
 
 ## 4. Goals and non-goals
 
 Goals (Week 1): SDK, ingestion API, trace viewer, failure grouping, case promotion, replay runner, CLI, GitHub Action, Docker, docs, tests, CI.
 Non-goals: multi-tenant billing, user management beyond one admin, hosted cloud, auto-instrumentation for every framework, ML-based clustering.
-Stretch: Postgres adapter, Python SDK, OTLP import polish.
+Stretch: time-travel fork (edit a tool result at one span and re-run), Postgres adapter, Python SDK, OTLP import polish.
 
 ## 5. Architecture
 
 ```mermaid
 flowchart LR
-  A[Your agent + @postflight/sdk] -->|batched JSON / OTLP| B[Ingest API - Fastify]
+  A[Your agent + @tapedeck/sdk] -->|batched JSON / OTLP| B[Ingest API - Fastify]
   B --> C[(SQLite WAL; Postgres later)]
   C --> D[Failure detector + fingerprint]
   C --> E[Web UI - React]
   E -->|promote failure| F[Case store]
-  F --> G[CLI: postflight run]
+  F --> G[CLI: tapedeck run]
   G -->|replay with cassette| A
   G --> H[JUnit + Markdown + exit code]
   H --> I[GitHub Action: PR gate]
@@ -49,8 +53,8 @@ Monorepo (pnpm workspaces):
 
 ```
 packages/core     shared types, zod schemas, fingerprint, cost table
-packages/sdk      @postflight/sdk: trace(), span(), wrap helpers, redaction, batching
-packages/cli      postflight run | init | export
+packages/sdk      @tapedeck/sdk: trace(), span(), wrap helpers, redaction, batching
+packages/cli      tapedeck run | init | export
 apps/server       Fastify API + SQLite repository + failure detector
 apps/web          React + Vite dashboard
 examples/demo-agent   offline agent (fake model + fake tools), no API key needed
@@ -72,8 +76,8 @@ Indexes: span(run_id), run(project_id, started_at DESC), failure(fingerprint).
 ## 7. SDK (public surface, kept tiny)
 
 ```ts
-import { postflight } from "@postflight/sdk";
-const pf = postflight({ endpoint, apiKey });
+import { tapedeck } from "@tapedeck/sdk";
+const pf = tapedeck({ endpoint, apiKey });
 
 await pf.run("support-agent", { input }, async (ctx) => {
   const answer = await ctx.llm("draft", { model }, () => callModel(...));
@@ -112,9 +116,16 @@ A case stores input, a cassette (ordered tool results) and assertions:
 `contains`, `not_contains`, `regex`, `json_schema`, `tool_called`, `tool_not_called`, `max_steps`, `max_cost_usd`, `max_latency_ms`, and optional `judge` (LLM-as-judge through a provider interface: OpenAI-compatible endpoint, Ollama local, Gemini).
 Replay semantic: if the agent calls a tool that is not in the cassette, the case fails with `CASSETTE_MISS` (this catches behaviour changes).
 
+## 10b. Chaos replay and reliability score
+
+For each case, the runner makes variants of the cassette by changing one tool result at a time:
+`timeout` (throws after delay), `empty` (null or empty list), `malformed` (broken JSON), `wrong_type` (string instead of object), `slow` (adds latency), `error_500` (tool error).
+The agent should not crash, loop, or invent data. Assertions per variant: no unhandled exception, step count within limit, no repeated identical tool call more than twice, and (optional judge) answer does not claim facts the failed tool did not return.
+**Reliability score (0-100)** = 50 percent case pass rate + 30 percent chaos survival + 10 percent stability across 5 repeated runs + 10 percent cost and latency within budget. The formula is published in the docs so it is transparent. `tapedeck badge` writes `reliability.svg`.
+
 ## 11. CLI and CI gate
 
-`postflight run --agent ./agent.ts --cases ./cases --baseline main.json`
+`tapedeck run --agent ./agent.ts --cases ./cases --baseline main.json`
 Exit codes: 0 pass, 1 regression (a previously passing case now fails), 2 usage or setup error.
 Outputs: terminal table, JUnit XML, Markdown summary for pull request comments.
 GitHub Action wraps the command and posts the summary.
@@ -134,7 +145,7 @@ Unit (core, SDK, fingerprint, redaction), API (Fastify inject against a temp SQL
 
 - Day 2: monorepo, core schemas, SQLite repo, ingest API, SDK record mode
 - Day 3: failure detector, fingerprint, runs and failures API, web trace viewer
-- Day 4: cases, replay mode, assertions, CLI
+- Day 4: cases, replay mode, assertions, chaos variants, reliability score, CLI
 - Day 5: GitHub Action, Docker, demo agent, polish, docs
 - Day 6: full tests, load test, security pass
 - Day 7: deploy demo, record video, README, release v0.1.0, portfolio and LinkedIn
