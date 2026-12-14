@@ -113,7 +113,7 @@ Fingerprint = hash(rule + failing span name + normalized error message), where n
 ## 10. Cases, replay and assertions
 
 A case stores input, a cassette (ordered tool results) and assertions:
-`contains`, `not_contains`, `regex`, `json_schema`, `tool_called`, `tool_not_called`, `max_steps`, `max_cost_usd`, `max_latency_ms`, and optional `judge` (LLM-as-judge through a provider interface: OpenAI-compatible endpoint, Ollama local, Gemini).
+`contains`, `not_contains`, `regex`, `is_json`, `json_has_keys`, `tool_called`, `tool_not_called`, `max_steps`, `max_cost_usd`, `max_latency_ms`, and optional `judge` (LLM-as-judge through a provider interface: OpenAI-compatible endpoint, Ollama local, Gemini).
 Replay semantic: if the agent calls a tool that is not in the cassette, the case fails with `CASSETTE_MISS` (this catches behaviour changes).
 
 ## 10b. Chaos replay and reliability score

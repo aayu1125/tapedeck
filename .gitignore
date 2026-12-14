@@ -1,6 +1,9 @@
 node_modules/
 dist/
+*.tsbuildinfo
 .env
+data/
 *.db
 *.db-*
 coverage/
+tapedeck-results/

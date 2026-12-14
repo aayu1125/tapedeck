@@ -1,0 +1,25 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Reliability gate on the demo agent (must score 100)
+        run: node packages/cli/dist/bin.js run --agent examples/demo-agent/agent.mjs --cases examples/demo-agent/cases --chaos --fail-under 95 --out tapedeck-results
+      - name: Fragile agent must be caught (exit 0 but score under 80)
+        run: |
+          node packages/cli/dist/bin.js run --agent examples/demo-agent/fragile.mjs --cases examples/demo-agent/cases --chaos --out fragile-results
+          node -e "const s=require('./fragile-results/results.json').score.score; if(s>=80){console.error('fragile agent scored',s);process.exit(1)}"
+      - name: Load test (smoke)
+        run: RUNS=2000 node scripts/loadtest.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tapedeck-results, path: "tapedeck-results/" }

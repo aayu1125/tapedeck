@@ -1,0 +1,23 @@
+{
+  "name": "tapedeck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Record AI agent runs on tape. Replay failures as tests. Break your agent on purpose before users do.",
+  "license": "MIT",
+  "engines": { "node": ">=22.13" },
+  "workspaces": ["packages/*", "apps/*", "examples/*"],
+  "scripts": {
+    "build": "tsc -b && npm run build -w @tapedeck/web",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "start": "node apps/server/dist/bin.js",
+    "demo": "node scripts/demo.mjs",
+    "loadtest": "node scripts/loadtest.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "refund-eligible",
+  "title": "Opens a refund ticket inside the 30 day window",
+  "input": { "message": "I want my money back for order 77", "orderId": 77 },
+  "cassette": [
+    { "name": "lookup_order", "args": { "id": 77 }, "result": { "id": 77, "status": "delivered", "deliveredDaysAgo": 5 } },
+    { "name": "get_policy", "args": { "topic": "refund" }, "result": { "windowDays": 30 } },
+    { "name": "create_refund_ticket", "args": { "orderId": 77 }, "result": { "ticket": "T-1001" } }
+  ],
+  "assertions": [
+    { "type": "contains", "value": "T-1001" },
+    { "type": "tool_called", "name": "create_refund_ticket" },
+    { "type": "max_steps", "value": 6 }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "refund-too-late",
+  "title": "Refuses a refund after the window and opens no ticket",
+  "input": { "message": "Refund order 88 please", "orderId": 88 },
+  "cassette": [
+    { "name": "lookup_order", "args": { "id": 88 }, "result": { "id": 88, "status": "delivered", "deliveredDaysAgo": 45 } },
+    { "name": "get_policy", "args": { "topic": "refund" }, "result": { "windowDays": 30 } }
+  ],
+  "assertions": [
+    { "type": "contains", "value": "30 days" },
+    { "type": "tool_not_called", "name": "create_refund_ticket" }
+  ]
+}

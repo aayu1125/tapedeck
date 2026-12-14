@@ -1,0 +1,13 @@
+{
+  "id": "order-status-shipped",
+  "title": "Reports a shipped order and its arrival date",
+  "input": { "message": "Where is my order 42?", "orderId": 42 },
+  "cassette": [{ "name": "lookup_order", "args": { "id": 42 }, "result": { "id": 42, "status": "shipped", "eta": "2026-12-20" } }],
+  "assertions": [
+    { "type": "contains", "value": "shipped" },
+    { "type": "contains", "value": "2026-12-20" },
+    { "type": "tool_called", "name": "lookup_order" },
+    { "type": "tool_not_called", "name": "create_refund_ticket" },
+    { "type": "max_steps", "value": 4 }
+  ]
+}

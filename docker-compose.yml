@@ -1,0 +1,12 @@
+services:
+  tapedeck:
+    build: .
+    ports: ["127.0.0.1:4318:4318"]
+    volumes: ["tapedeck-data:/data"]
+    environment:
+      # Leave these empty to have the server generate them and print them once in the logs.
+      TAPEDECK_API_KEY: ${TAPEDECK_API_KEY:-}
+      TAPEDECK_ADMIN_PASSWORD: ${TAPEDECK_ADMIN_PASSWORD:-}
+    restart: unless-stopped
+volumes:
+  tapedeck-data:

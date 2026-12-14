@@ -1,0 +1,11 @@
+{
+  "id": "small-talk",
+  "title": "Greets without calling any tool",
+  "input": { "message": "hello there" },
+  "cassette": [],
+  "assertions": [
+    { "type": "contains", "value": "help" },
+    { "type": "tool_not_called", "name": "lookup_order" },
+    { "type": "max_steps", "value": 2 }
+  ]
+}
